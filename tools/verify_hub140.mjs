@@ -270,8 +270,23 @@ await withServer(5239, { config: { dataUpdateInterval: 60 }, nodes: fixture() },
   }
 })
 
-// —— ⑤ 历史档位跟着 history_days 走
-console.log('# ⑤ 历史档位（history_days）')
+// —— ⑤ 旧 hub 缺少 traffic_base 时保持 1024 进制
+console.log('# ⑤ 流量计量进制回退')
+await withServer(5240, { config: { dataUpdateInterval: 60 }, nodes: fixture() }, async () => {
+  const session = await openPage(5240)
+  try {
+    await session.waitFor(`document.body.innerText.includes('东京')`, 30000)
+    const text = await body(session) ?? ''
+    const hasBinaryTraffic = text.includes('12.0 GB') && text.includes('1.0 TB')
+    check('旧 hub 缺少 traffic_base 时按 1024 进制显示节点流量', hasBinaryTraffic, hasBinaryTraffic ? '' : text.slice(0, 240).replace(/\n/g, ' '))
+  }
+  finally {
+    await session.close()
+  }
+})
+
+// —— ⑥ 历史档位跟着 history_days 走
+console.log('# ⑥ 历史档位（history_days）')
 for (const [port, label, extra, want] of [
   [5235, 'hub 说保留 30 天', { history_days: 30 }, { has: '30 天', hours: 720 }],
   [5238, '旧 hub 没有 history_days', {}, { has: null, hours: 168 }],
