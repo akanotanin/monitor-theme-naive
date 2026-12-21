@@ -35,6 +35,7 @@ if (!existsSync('dist/index.html'))
 function fixture() {
   const preview = JSON.parse(readFileSync('tools/preview_nodes.json', 'utf8'))
   const base = preview.nodes[0]
+  delete base.traffic_base
   const now = Math.floor(Date.now() / 1000)
   return {
     nodes: [
