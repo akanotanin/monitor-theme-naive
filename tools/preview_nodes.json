@@ -50,6 +50,7 @@
       "expires_in": 95,
       "traffic_limit": 1099511627776,
       "traffic_mode": "sum",
+      "traffic_base": 1000,
       "traffic_reset_day": 1,
       "total_rx": 1099511627776,
       "total_tx": 274877906944,

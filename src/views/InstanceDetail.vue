@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useGlassSurface } from '@/composables/useGlassSurface'
 import { useAppStore } from '@/stores/app'
 import { useNodesStore } from '@/stores/nodes'
-import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatUptimeWithFormat } from '@/utils/helper'
+import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatUptimeWithFormat, normalizeByteBase } from '@/utils/helper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
 
@@ -25,17 +25,18 @@ onMounted(() => {
   window.scrollTo({ top: 0, behavior: 'instant' })
 })
 
-// 格式化函数
-const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
-const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
-const formatUptime = (seconds: number) => formatUptimeWithFormat(seconds, appStore.uptimeFormat)
-
 // 视图切换：load 或 ping
 const chartView = ref<'load' | 'ping'>('load')
 
 const data = computed(() => {
   return nodesStore.nodes.find(node => node.uuid === route.params.id)
 })
+
+// 格式化函数
+const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
+const formatTrafficBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals, normalizeByteBase(data.value?.traffic_base))
+const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
+const formatUptime = (seconds: number) => formatUptimeWithFormat(seconds, appStore.uptimeFormat)
 
 /** 信息项配置 */
 interface InfoItem {
@@ -178,9 +179,9 @@ const lightCardContrastEnabled = computed(() => appStore.lightCardContrast && !a
                 </NText>
               </div>
               <NText class="text-sm break-all" :style="{ fontFamily: appStore.numberFontFamily }">
-                ↑ {{ formatBytes(data?.net_total_up ?? 0) }}
+                ↑ {{ formatTrafficBytes(data?.net_total_up ?? 0) }}
                 <span class="p-1" />
-                ↓ {{ formatBytes(data?.net_total_down ?? 0) }}
+                ↓ {{ formatTrafficBytes(data?.net_total_down ?? 0) }}
               </NText>
             </div>
             <div class="flex flex-col gap-1">

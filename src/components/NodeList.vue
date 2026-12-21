@@ -5,7 +5,7 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import TrafficProgress from '@/components/TrafficProgress.vue'
 import { useGlassSurface } from '@/composables/useGlassSurface'
 import { useAppStore } from '@/stores/app'
-import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatOfflineDuration, formatUptimeWithFormat, getStatus } from '@/utils/helper'
+import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatOfflineDuration, formatUptimeWithFormat, getStatus, normalizeByteBase } from '@/utils/helper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
 import { parseTags } from '@/utils/tagHelper'
@@ -107,6 +107,7 @@ const columns = computed(() => appStore.listViewColumns)
 
 // 格式化函数
 const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
+const formatTrafficBytes = (bytes: number, node: NodeData) => formatBytesWithConfig(bytes, appStore.byteDecimals, normalizeByteBase(node.traffic_base))
 const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
 const formatUptime = (seconds: number) => formatUptimeWithFormat(seconds, appStore.uptimeFormat)
 
@@ -486,8 +487,8 @@ const columnTitles: Record<string, string> = {
                         </NText>
                         <div class="flex-1" />
                         <NText :depth="3">
-                          {{ formatBytes(getTrafficUsed(node)) }} / <template v-if="showTrafficProgress(node)">
-                            {{ formatBytes(node.traffic_limit) }}
+                          {{ formatTrafficBytes(getTrafficUsed(node), node) }} / <template v-if="showTrafficProgress(node)">
+                            {{ formatTrafficBytes(node.traffic_limit, node) }}
                           </template><template v-else>
                             ∞
                           </template>
@@ -499,13 +500,14 @@ const columnTitles: Record<string, string> = {
                         :download="node.net_total_down ?? 0"
                         :traffic-limit="node.traffic_limit"
                         :traffic-limit-type="(node.traffic_limit_type || 'sum')"
+                        :traffic-base="normalizeByteBase(node.traffic_base)"
                         height="4px"
                       />
                     </div>
                   </template>
                   <div class="text-[11px] flex flex-col gap-1" :style="{ fontFamily: appStore.numberFontFamily }">
-                    <span><span :style="{ color: themeVars.successColor }">↑</span> {{ formatBytes(node.net_total_up ?? 0) }}</span>
-                    <span><span :style="{ color: themeVars.infoColor }">↓</span> {{ formatBytes(node.net_total_down ?? 0) }}</span>
+                    <span><span :style="{ color: themeVars.successColor }">↑</span> {{ formatTrafficBytes(node.net_total_up ?? 0, node) }}</span>
+                    <span><span :style="{ color: themeVars.infoColor }">↓</span> {{ formatTrafficBytes(node.net_total_down ?? 0, node) }}</span>
                   </div>
                 </NTooltip>
               </div>

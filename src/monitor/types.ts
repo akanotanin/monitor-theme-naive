@@ -63,6 +63,8 @@ export interface MonitorNode {
   traffic_limit: number
   /** sum / max / min / up / down */
   traffic_mode: string
+  /** 商家流量计量进制，Hub 1.6.0 起下发，旧 Hub 缺失时按 1024 处理 */
+  traffic_base?: number
   traffic_reset_day: number
   total_rx: number
   total_tx: number
