@@ -1,5 +1,6 @@
 import type { MonitorNode } from './types'
 import type { Client, NodeStatus } from '@/types/komari'
+import { normalizeByteBase } from '@/utils/helper'
 import { getEmojiByCode } from '@/utils/regionHelper'
 
 /**
@@ -89,6 +90,7 @@ export function mapNode(node: MonitorNode): { client: Client, status: NodeStatus
     hidden: false,
     traffic_limit: node.traffic_limit ?? 0,
     traffic_limit_type: (TRAFFIC_MODES.has(node.traffic_mode) ? node.traffic_mode : 'sum') as Client['traffic_limit_type'],
+    traffic_base: normalizeByteBase(node.traffic_base),
     created_at: '',
     updated_at: '',
   }

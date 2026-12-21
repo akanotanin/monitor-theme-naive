@@ -1,7 +1,7 @@
 {
   "name": "monitor-theme-naive",
   "type": "module",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "packageManager": "pnpm@11.15.1",
   "author": {
     "name": "akanotanin",
@@ -17,6 +17,7 @@
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
+    "test:traffic": "node --experimental-strip-types tools/test_traffic_base.mjs",
     "type-check": "vue-tsc --build",
     "lint": "run-s lint:oxlint lint:eslint",
     "lint:oxlint": "oxlint . --fix",

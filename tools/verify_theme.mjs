@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 // 主题验收：起本地桩跑一组硬断言（默认形态 + 按需加载 + 数值型设置项区间）。
 //
@@ -12,8 +11,9 @@ import { existsSync } from 'node:fs'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { openSession } from './cdp.mjs'
+import { getFreePort, spawnManaged, stopManaged } from './process.mjs'
 
-const PORT = 5220
+const PORT = await getFreePort()
 let passed = 0
 const failures = []
 
@@ -33,7 +33,7 @@ if (!existsSync('dist/index.html'))
 
 /** 起一个桩服务器，跑完回调就收掉 */
 async function withServer(config, run) {
-  const server = spawn(process.execPath, ['tools/serve.mjs', String(PORT), JSON.stringify(config), 'tools/preview_nodes.json'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const server = spawnManaged(process.execPath, ['tools/serve.mjs', String(PORT), JSON.stringify(config), 'tools/preview_nodes.json'], { stdio: ['ignore', 'pipe', 'inherit'] })
   for (let i = 0; i < 40; i++) {
     try {
       if ((await fetch(`http://127.0.0.1:${PORT}/api/me`)).ok)
@@ -48,7 +48,7 @@ async function withServer(config, run) {
     await run()
   }
   finally {
-    server.kill()
+    await stopManaged(server)
   }
 }
 
@@ -92,7 +92,7 @@ await withServer({}, async () => {
     check('点开之后才请求 echarts chunk', after.echarts === true)
   }
   finally {
-    session.close()
+    await session.close()
   }
 })
 
@@ -106,7 +106,7 @@ await withServer({ cardMinWidth: 600 }, async () => {
     check('网格列数随之变少（1440 宽下 2 列）', info.tracks === 2, `实际 ${info.tracks} 列`)
   }
   finally {
-    session.close()
+    await session.close()
   }
 })
 

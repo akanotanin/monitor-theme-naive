@@ -46,6 +46,8 @@ export interface Client {
   hidden: boolean
   traffic_limit: number
   traffic_limit_type: 'sum' | 'max' | 'min' | 'up' | 'down'
+  /** 节点流量显示使用的计量进制 */
+  traffic_base?: 1000 | 1024
   created_at: string
   updated_at: string
 }

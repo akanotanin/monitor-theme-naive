@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// 因为 NProgress 不支持双叠加，所以直接二开了一个组件（
+import type { ByteBase } from '@/utils/helper'
 import { useThemeVars } from 'naive-ui'
 import { computed } from 'vue'
 import { formatBytes } from '@/utils/helper'
 
+// 因为 NProgress 不支持双叠加，所以直接二开了一个组件（
 export interface TrafficProgressProps {
   /** 上传流量（字节） */
   upload: number
@@ -23,6 +24,8 @@ export interface TrafficProgressProps {
   height?: number | string
   /** 是否显示指示器 */
   showIndicator?: boolean
+  /** 节点流量计量进制，缺省沿用旧 Hub 的 1024 进制 */
+  trafficBase?: ByteBase
 }
 
 const props = withDefaults(defineProps<TrafficProgressProps>(), {
@@ -31,6 +34,7 @@ const props = withDefaults(defineProps<TrafficProgressProps>(), {
   singleColor: undefined,
   height: undefined,
   showIndicator: false,
+  trafficBase: 1024,
 })
 
 // 获取 Naive UI 主题变量
@@ -161,7 +165,7 @@ const railColor = computed(() => themeVars.value.progressRailColor)
     <div v-if="showIndicator && showProgress" class="traffic-progress__indicator">
       <span>{{ totalPercentage.toFixed(1) }}%</span>
       <span class="traffic-progress__indicator-detail">
-        {{ formatBytes(usedTraffic) }} / {{ formatBytes(trafficLimit) }}
+        {{ formatBytes(usedTraffic, 1, props.trafficBase) }} / {{ formatBytes(trafficLimit, 1, props.trafficBase) }}
       </span>
     </div>
   </div>

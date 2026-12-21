@@ -28,6 +28,14 @@ export interface ByteDecimalsConfig {
   TB?: number
 }
 
+/** Hub 的流量计量进制。内存、硬盘和速率仍固定使用 1024。 */
+export type ByteBase = 1000 | 1024
+
+/** 旧 Hub 没有该字段，未知值也按历史默认的 1024 进制处理。 */
+export function normalizeByteBase(value: unknown): ByteBase {
+  return value === 1000 ? 1000 : 1024
+}
+
 /** 默认字节精度配置 */
 const DEFAULT_BYTE_DECIMALS: ByteDecimalsConfig = {
   B: 0,
@@ -41,13 +49,14 @@ const DEFAULT_BYTE_DECIMALS: ByteDecimalsConfig = {
  * 格式化字节数为可读单位
  * @param bytes 字节数
  * @param decimals 小数位数
+ * @param base 计量进制，默认 1024
  * @returns 格式化后的字符串，如 "1.5 GB"
  */
-export function formatBytes(bytes: number, decimals = 1): string {
+export function formatBytes(bytes: number, decimals = 1, base: ByteBase = 1024): string {
   if (bytes === 0)
     return '0 B'
 
-  const k = 1024
+  const k = base
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   const unit = BYTE_UNITS[i] ?? BYTE_UNITS[BYTE_UNITS.length - 1]
   return `${(bytes / k ** i).toFixed(decimals)} ${unit}`
@@ -57,9 +66,10 @@ export function formatBytes(bytes: number, decimals = 1): string {
  * 格式化字节数为可读单位（支持自定义精度配置）
  * @param bytes 字节数
  * @param config 精度配置
+ * @param base 计量进制，默认 1024
  * @returns 格式化后的字符串，如 "1.5 GB"
  */
-export function formatBytesWithConfig(bytes: number, config?: ByteDecimalsConfig): string {
+export function formatBytesWithConfig(bytes: number, config?: ByteDecimalsConfig, base: ByteBase = 1024): string {
   const mergedConfig = { ...DEFAULT_BYTE_DECIMALS, ...config }
 
   if (bytes === 0) {
@@ -69,7 +79,7 @@ export function formatBytesWithConfig(bytes: number, config?: ByteDecimalsConfig
     return '0 B'
   }
 
-  const k = 1024
+  const k = base
   const i = Math.floor(Math.log(bytes) / Math.log(k))
 
   // 获取对应单位的精度配置
@@ -100,9 +110,10 @@ export function formatBytesWithConfig(bytes: number, config?: ByteDecimalsConfig
  * 格式化字节数为分离的数值和单位（支持自定义精度配置）
  * @param bytes 字节数
  * @param config 精度配置
+ * @param base 计量进制，默认 1024
  * @returns 分离的数值和单位，如 { value: "1.5", unit: "GB" }
  */
-export function formatBytesSplit(bytes: number, config?: ByteDecimalsConfig): { value: string, unit: string } {
+export function formatBytesSplit(bytes: number, config?: ByteDecimalsConfig, base: ByteBase = 1024): { value: string, unit: string } {
   const mergedConfig = { ...DEFAULT_BYTE_DECIMALS, ...config }
 
   if (bytes === 0) {
@@ -111,7 +122,7 @@ export function formatBytesSplit(bytes: number, config?: ByteDecimalsConfig): { 
     return { value: '0', unit: 'B' }
   }
 
-  const k = 1024
+  const k = base
   const i = Math.floor(Math.log(bytes) / Math.log(k))
 
   const unitKey = BYTE_UNITS[i]

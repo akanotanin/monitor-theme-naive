@@ -117,7 +117,7 @@ try {
   icon = ico(frames)
 }
 finally {
-  session.close()
+  await session.close()
 }
 
 const hash = buffer => createHash('sha256').update(buffer).digest('hex')

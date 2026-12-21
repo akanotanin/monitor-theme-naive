@@ -5,7 +5,7 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import TrafficProgress from '@/components/TrafficProgress.vue'
 import { useGlassSurface } from '@/composables/useGlassSurface'
 import { useAppStore } from '@/stores/app'
-import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatOfflineDuration, formatUptimeWithFormat, getStatus } from '@/utils/helper'
+import { formatBytesPerSecondWithConfig, formatBytesWithConfig, formatDateTime, formatOfflineDuration, formatUptimeWithFormat, getStatus, normalizeByteBase } from '@/utils/helper'
 import { getOSImage, getOSName } from '@/utils/osImageHelper'
 import { getRegionCode, getRegionDisplayName } from '@/utils/regionHelper'
 import { parseTags } from '@/utils/tagHelper'
@@ -32,6 +32,8 @@ const showPingChart = ref(false)
 
 // 格式化函数
 const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
+const trafficBase = computed(() => normalizeByteBase(props.node.traffic_base))
+const formatTrafficBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals, trafficBase.value)
 const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
 const formatUptime = (seconds: number) => formatUptimeWithFormat(seconds, appStore.uptimeFormat)
 const offlineTime = computed(() => formatDateTime(props.node.time))
@@ -282,19 +284,20 @@ function handleCardKeydown(event: KeyboardEvent): void {
                   :download="props.node.net_total_down ?? 0"
                   :traffic-limit="props.node.traffic_limit"
                   :traffic-limit-type="(props.node.traffic_limit_type || 'sum')"
+                  :traffic-base="trafficBase"
                 />
                 <NTooltip v-if="showTrafficProgress">
                   <template #trigger>
                     <NText :depth="3" class="text-[10px] cursor-help" :style="{ fontFamily: appStore.numberFontFamily }">
-                      {{ formatBytes(trafficUsed) }} / {{ formatBytes(props.node.traffic_limit) }}
+                      {{ formatTrafficBytes(trafficUsed) }} / {{ formatTrafficBytes(props.node.traffic_limit) }}
                     </NText>
                   </template>
                   <NText class="text-[10px]" :style="{ fontFamily: appStore.numberFontFamily }">
-                    <span :style="{ color: appStore.trafficSplitColor ? themeVars.successColor : themeVars.textColorBase }">↑ {{ formatBytes(props.node.net_total_up ?? 0) }}</span><span class="p-1" /><span :style="{ color: appStore.trafficSplitColor ? themeVars.infoColor : themeVars.textColorBase }">↓ {{ formatBytes(props.node.net_total_down ?? 0) }}</span>
+                    <span :style="{ color: appStore.trafficSplitColor ? themeVars.successColor : themeVars.textColorBase }">↑ {{ formatTrafficBytes(props.node.net_total_up ?? 0) }}</span><span class="p-1" /><span :style="{ color: appStore.trafficSplitColor ? themeVars.infoColor : themeVars.textColorBase }">↓ {{ formatTrafficBytes(props.node.net_total_down ?? 0) }}</span>
                   </NText>
                 </NTooltip>
                 <NText v-else :depth="3" class="text-[10px]" :style="{ fontFamily: appStore.numberFontFamily }">
-                  <span :style="{ color: appStore.trafficSplitColor ? themeVars.successColor : themeVars.textColor3 }">↑ {{ formatBytes(props.node.net_total_up ?? 0) }}</span><span class="p-1" /><span :style="{ color: appStore.trafficSplitColor ? themeVars.infoColor : themeVars.textColor3 }">↓ {{ formatBytes(props.node.net_total_down ?? 0) }}</span>
+                  <span :style="{ color: appStore.trafficSplitColor ? themeVars.successColor : themeVars.textColor3 }">↑ {{ formatTrafficBytes(props.node.net_total_up ?? 0) }}</span><span class="p-1" /><span :style="{ color: appStore.trafficSplitColor ? themeVars.infoColor : themeVars.textColor3 }">↓ {{ formatTrafficBytes(props.node.net_total_down ?? 0) }}</span>
                 </NText>
               </div>
             </div>

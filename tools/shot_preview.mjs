@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 // 拍主题预览图（preview.png）：起本地桩 → 无头 Chrome 截默认形态 → 打印几何判据。
 //
@@ -17,6 +16,7 @@ import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { openSession } from './cdp.mjs'
+import { getFreePort, spawnManaged, stopManaged } from './process.mjs'
 
 const args = process.argv.slice(2)
 const write = args.includes('--write')
@@ -26,14 +26,14 @@ const height = Number(positional[1] || 1000)
 const dpr = Number(positional[2] || 2)
 const config = positional[3] || '{}'
 const outPath = positional[4] || 'shots/preview.png'
-const PORT = 5210
+const PORT = await getFreePort()
 
 if (!existsSync('dist/index.html'))
   throw new Error('没有 dist/index.html：先 `pnpm build`')
 
 mkdirSync('shots', { recursive: true })
 
-const server = spawn(process.execPath, ['tools/serve.mjs', String(PORT), config, 'tools/preview_nodes.json'], { stdio: ['ignore', 'pipe', 'inherit'] })
+const server = spawnManaged(process.execPath, ['tools/serve.mjs', String(PORT), config, 'tools/preview_nodes.json'], { stdio: ['ignore', 'pipe', 'inherit'] })
 server.stdout.on('data', data => process.stdout.write(`${data}`))
 
 let session
@@ -104,6 +104,7 @@ try {
     console.log(`   控制台报错/警告 ${session.issues.length} 条：\n     ${session.issues.slice(0, 5).join('\n     ')}`)
 }
 finally {
-  session?.close()
-  server.kill()
+  if (session)
+    await session.close()
+  await stopManaged(server)
 }

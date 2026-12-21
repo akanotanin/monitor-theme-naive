@@ -8,11 +8,11 @@
 //   ③ 站点图标：index.html 引用 /favicon.svg 与 /apple-touch-icon.png；后者 180×180 且不透明
 //   ④ 切回前台：隐藏时停止轮询并断开推送，回到前台立刻补拉一次 /api/nodes 并重连
 //   ⑤ 历史档位：按 /api/me 的 history_days 生成（30 天保留 → 有「30 天」档，且真的按 720 小时取）
-import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { openSession } from './cdp.mjs'
+import { spawnManaged, stopManaged } from './process.mjs'
 
 const failures = []
 let passed = 0
@@ -35,6 +35,7 @@ if (!existsSync('dist/index.html'))
 function fixture() {
   const preview = JSON.parse(readFileSync('tools/preview_nodes.json', 'utf8'))
   const base = preview.nodes[0]
+  delete base.traffic_base
   const now = Math.floor(Date.now() / 1000)
   return {
     nodes: [
@@ -54,7 +55,7 @@ function fixture() {
 
 /** 起桩服务器（每种场景一个端口），跑完回调就收掉 */
 async function withServer(port, { config = {}, nodes = { nodes: [] }, extra = {} }, run) {
-  const server = spawn(process.execPath, [
+  const server = spawnManaged(process.execPath, [
     'tools/serve.mjs',
     String(port),
     JSON.stringify(config),
@@ -75,7 +76,7 @@ async function withServer(port, { config = {}, nodes = { nodes: [] }, extra = {}
     await run()
   }
   finally {
-    server.kill()
+    await stopManaged(server)
   }
 }
 
@@ -108,7 +109,7 @@ for (const [port, label, prelude, want] of [
       check(`${label}：推送帧真的被应用（页面上出现「${want.title}」）`, applied === true, applied ? '' : `当前文本：${(await body(session) || '').slice(0, 80).replace(/\n/g, ' ')}`)
     }
     finally {
-      session.close()
+      await session.close()
     }
   })
 }
@@ -127,7 +128,7 @@ for (const [port, label, prelude] of [[5232, '页面时钟正常', null], [5237,
       check(`${label}：最后在线时间仍在（信息没丢）`, text.includes('最后在线'))
     }
     finally {
-      session.close()
+      await session.close()
     }
   })
 }
@@ -176,7 +177,7 @@ await withServer(5233, { config: { dataUpdateInterval: 60 }, nodes: fixture() },
     check('apple-touch-icon-precomposed 也取得到 180×180 不透明', decoded[1]?.width === 180 && decoded[1]?.height === 180 && decoded[1]?.transparent === 0, decoded[1]?.error ?? `${decoded[1]?.width}×${decoded[1]?.height}，透明像素 ${decoded[1]?.transparent}`)
   }
   finally {
-    session.close()
+    await session.close()
   }
 })
 
@@ -238,7 +239,7 @@ await withServer(5234, { config: { dataUpdateInterval: 3 }, nodes: fixture() }, 
     check('切到后台后不再轮询', hidden.nodes === before.nodes, `${before.nodes} → ${hidden.nodes}`)
   }
   finally {
-    session.close()
+    await session.close()
   }
 })
 
@@ -265,12 +266,27 @@ await withServer(5239, { config: { dataUpdateInterval: 60 }, nodes: fixture() },
     check('回到前台重连推送（新开一条且已连上）', (await session.evaluate('window.__wsOpened')) >= 2 && (await session.evaluate('window.__wsList.at(-1)?.readyState')) === 1)
   }
   finally {
-    session.close()
+    await session.close()
   }
 })
 
-// —— ⑤ 历史档位跟着 history_days 走
-console.log('# ⑤ 历史档位（history_days）')
+// —— ⑤ 旧 hub 缺少 traffic_base 时保持 1024 进制
+console.log('# ⑤ 流量计量进制回退')
+await withServer(5240, { config: { dataUpdateInterval: 60 }, nodes: fixture() }, async () => {
+  const session = await openPage(5240)
+  try {
+    await session.waitFor(`document.body.innerText.includes('东京')`, 30000)
+    const text = await body(session) ?? ''
+    const hasBinaryTraffic = text.includes('12.0 GB') && text.includes('1.0 TB')
+    check('旧 hub 缺少 traffic_base 时按 1024 进制显示节点流量', hasBinaryTraffic, hasBinaryTraffic ? '' : text.slice(0, 240).replace(/\n/g, ' '))
+  }
+  finally {
+    await session.close()
+  }
+})
+
+// —— ⑥ 历史档位跟着 history_days 走
+console.log('# ⑥ 历史档位（history_days）')
 for (const [port, label, extra, want] of [
   [5235, 'hub 说保留 30 天', { history_days: 30 }, { has: '30 天', hours: 720 }],
   [5238, '旧 hub 没有 history_days', {}, { has: null, hours: 168 }],
@@ -299,7 +315,7 @@ for (const [port, label, extra, want] of [
       check(`${label}：切到「${target}」真的按 ${want.hours} 小时取数`, seen.includes(want.hours), `取过的窗口：${seen.join(',')}`)
     }
     finally {
-      session.close()
+      await session.close()
     }
   })
 }
