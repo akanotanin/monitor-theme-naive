@@ -3,12 +3,12 @@
 // 为什么不用 puppeteer：这些脚本只在本地拍图/验收时跑，不想为它多一个几百 MB 的依赖。
 // 只做四件事：setViewport / goto / evaluate / screenshot，够用即可。
 import { Buffer } from 'node:buffer'
-import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { spawnManaged, stopManaged, stopMatchingProcesses } from './process.mjs'
 
 /** Chrome 可执行文件：先看 CHROME_PATH，再按平台常见位置找 */
 function chromePath() {
@@ -37,7 +37,7 @@ export async function openSession(options = {}) {
   const port = 9460 + Math.floor(Math.random() * 200)
   const userDataDir = mkdtempSync(join(tmpdir(), 'monitor-theme-cdp-'))
 
-  const chrome = spawn(chromePath(), [
+  const chrome = spawnManaged(chromePath(), [
     '--headless=new',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userDataDir}`,
@@ -72,11 +72,22 @@ export async function openSession(options = {}) {
   let nextId = 0
   const pending = new Map()
   const issues = []
+  const CDP_TIMEOUT = 10000
+
+  const rejectPending = (error) => {
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer)
+      reject(error)
+    }
+    pending.clear()
+  }
 
   ws.addEventListener('message', (event) => {
     const message = JSON.parse(event.data)
     if (message.id && pending.has(message.id)) {
-      pending.get(message.id)(message)
+      const entry = pending.get(message.id)
+      clearTimeout(entry.timer)
+      entry.resolve(message)
       pending.delete(message.id)
       return
     }
@@ -88,10 +99,24 @@ export async function openSession(options = {}) {
       issues.push(`[exception] ${message.params.exceptionDetails.text}`)
   })
 
-  const send = (method, params = {}) => new Promise((resolve) => {
+  ws.addEventListener('error', () => rejectPending(new Error('Chrome CDP WebSocket 发生错误')))
+  ws.addEventListener('close', () => rejectPending(new Error('Chrome CDP WebSocket 已关闭')))
+
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++nextId
-    pending.set(id, resolve)
-    ws.send(JSON.stringify({ id, method, params }))
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      reject(new Error(`Chrome CDP 命令 ${method} 超时（${CDP_TIMEOUT} ms）`))
+    }, CDP_TIMEOUT)
+    pending.set(id, { resolve, reject, timer })
+    try {
+      ws.send(JSON.stringify({ id, method, params }))
+    }
+    catch (error) {
+      clearTimeout(timer)
+      pending.delete(id)
+      reject(error)
+    }
   })
 
   await new Promise(resolve => ws.addEventListener('open', resolve))
@@ -140,14 +165,16 @@ export async function openSession(options = {}) {
       return path
     },
     issues,
-    close() {
+    async close() {
       try {
         ws.close()
       }
       catch {
         // 已经断了就算了
       }
-      chrome.kill()
+      await stopManaged(chrome)
+      await stopMatchingProcesses(`--user-data-dir=${userDataDir}`)
+      rmSync(userDataDir, { recursive: true, force: true })
     },
   }
 }

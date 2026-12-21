@@ -85,5 +85,5 @@ try {
     console.log(`控制台报错/警告 ${session.issues.length} 条：\n  ${session.issues.slice(0, 5).join('\n  ')}`)
 }
 finally {
-  session.close()
+  await session.close()
 }
